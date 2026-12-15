@@ -22,6 +22,8 @@ internal object MiaopuIcons {
     val ChevronRight by lazy { MiuixIcons.Symbol.ChevronForward.toImageVector() }
     val CircleUserRound by lazy { MiuixIcons.Symbol.ContactsCircle.toImageVector() }
     val House by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+    val MessagesSquare by lazy { LucideIcons.MessagesSquare }
+    val Settings2 by lazy { LucideIcons.Settings2 }
     val Plus by lazy { MiuixIcons.Symbol.Add.toImageVector() }
     val RefreshCw by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
     val Search by lazy { MiuixIcons.Symbol.Search.toImageVector() }

@@ -18,8 +18,12 @@ import dev.kiritoxd.miaopu.data.CommentPage
 import dev.kiritoxd.miaopu.data.Esport
 import dev.kiritoxd.miaopu.data.EsportCatalog
 import dev.kiritoxd.miaopu.data.EsportSubscriptionStore
+import dev.kiritoxd.miaopu.data.ForumCategory
+import dev.kiritoxd.miaopu.data.ForumThread
+import dev.kiritoxd.miaopu.data.ForumTopic
 import dev.kiritoxd.miaopu.data.HupuAdapter
 import dev.kiritoxd.miaopu.data.HupuCookieSession
+import dev.kiritoxd.miaopu.data.HupuForumAdapter
 import dev.kiritoxd.miaopu.data.HupuUrls
 import dev.kiritoxd.miaopu.data.GitHubRelease
 import dev.kiritoxd.miaopu.data.GitHubReleaseAdapter
@@ -66,6 +70,7 @@ sealed interface UpdateCheckState {
 enum class MainSection {
     HOME,
     EVENTS,
+    COMMUNITY,
     PROFILE,
 }
 
@@ -79,6 +84,7 @@ class MiaopuViewModel(
     internal val matchDetail = MatchDetailController(viewModelScope, adapter::getStageRatingDetail)
     internal val commentReplies = CommentRepliesController(viewModelScope, adapter)
     internal val commentActions = CommentActionsController(viewModelScope, adapter::setCommentLight, adapter::publishReply) { message = it }
+    internal val forum = ForumController(viewModelScope, HupuForumAdapter())
     private val subscriptionStore = EsportSubscriptionStore(application)
     private val appSettingsStore = AppSettingsStore(application)
     private val initialSubscriptions = subscriptionStore.orderedSubscriptions()
@@ -98,6 +104,12 @@ class MiaopuViewModel(
 
     internal val screen: AppScreen get() = navigator?.currentScreen ?: AppScreen.Schedule
     internal var bottomBarStyle: BottomBarStyle by mutableStateOf(appSettingsStore.bottomBarStyle())
+        private set
+    var hiddenForumTopics: Set<Long> by mutableStateOf(appSettingsStore.hiddenForumTopics())
+        private set
+    var forumFontSize: Int by mutableStateOf(appSettingsStore.forumFontSize())
+        private set
+    var forumLineSpacing: Float by mutableStateOf(appSettingsStore.forumLineSpacing())
         private set
     var subscribedEsports: List<Esport> by mutableStateOf(initialSubscriptions)
         private set
@@ -199,6 +211,67 @@ class MiaopuViewModel(
         navigator?.push(AppScreen.Subscriptions)
     }
 
+    fun openForum(topic: ForumTopic) {
+        forum.open(topic.id)
+        navigator?.push(AppScreen.Forum(topic.id, topic.name))
+    }
+
+    fun openForumSettings() {
+        forum.ensureCatalog()
+        navigator?.push(AppScreen.ForumSettings)
+    }
+
+    fun toggleForumTopic(topic: ForumTopic) {
+        val next = if (topic.id in hiddenForumTopics) hiddenForumTopics - topic.id else hiddenForumTopics + topic.id
+        hiddenForumTopics = next
+        appSettingsStore.saveHiddenForumTopics(next)
+    }
+
+    fun resetForumTopics() {
+        hiddenForumTopics = emptySet()
+        appSettingsStore.saveHiddenForumTopics(emptySet())
+    }
+
+    fun hideAllForumTopics() {
+        val categories = (forum.catalogState as? LoadState.Ready)?.value ?: return
+        val all = categories.flatMap { it.topics }.map { it.id }.toSet()
+        hiddenForumTopics = all
+        appSettingsStore.saveHiddenForumTopics(all)
+    }
+
+    fun toggleForumCategory(category: ForumCategory) {
+        val ids = category.topics.map { it.id }
+        val next = if (ids.all { it in hiddenForumTopics }) hiddenForumTopics - ids.toSet() else hiddenForumTopics + ids
+        hiddenForumTopics = next
+        appSettingsStore.saveHiddenForumTopics(next)
+    }
+
+    fun setForumFontSize(size: Int) {
+        forumFontSize = size.coerceIn(13, 22)
+        appSettingsStore.saveForumFontSize(forumFontSize)
+    }
+
+    fun setForumLineSpacing(spacing: Float) {
+        forumLineSpacing = spacing.coerceIn(1.3f, 2.4f)
+        appSettingsStore.saveForumLineSpacing(forumLineSpacing)
+    }
+
+    fun openForumThread(thread: ForumThread) {
+        navigator?.push(
+            AppScreen.Web(
+                title = thread.title.ifBlank { "帖子详情" },
+                url = HupuUrls.forumThreadUrl(thread.tid),
+                login = false,
+                readingSettings = true,
+            ),
+        )
+    }
+
+    fun openForumReadingSettings() {
+        val current = screen
+        navigator?.push(AppScreen.ForumReadingSettings(current))
+    }
+
     fun toggleSubscription(esport: Esport) {
         if (esport in subscribedEsports && subscribedEsports.size == 1) {
             message = "至少保留一个赛事订阅"
@@ -248,9 +321,12 @@ class MiaopuViewModel(
                 refreshSchedule()
             }
             AppScreen.Subscriptions -> Unit
+            AppScreen.ForumSettings -> Unit
+            is AppScreen.ForumReadingSettings -> Unit
             is AppScreen.Ratings -> loadRatings(current.match.toModel())
             is AppScreen.Stage -> loadStageRating(current.match.toModel(), current.stage.toModel())
             is AppScreen.Comments -> loadComments(current.target.toModel())
+            is AppScreen.Forum -> forum.retry(current.topicId)
             is AppScreen.Web -> Unit
         }
     }
@@ -508,6 +584,15 @@ class MiaopuViewModel(
             matchDetail.close()
         }
         if (current is AppScreen.Stage) stageRatingJob?.cancel()
+        if (current is AppScreen.Forum) forum.closeThreads()
+        if (current is AppScreen.ForumReadingSettings) {
+            // 回到帖子页时按新设置重载正文。
+            navigator?.pop()
+            (screen as? AppScreen.Web)?.let { web ->
+                navigator?.replace(web.copy(url = HupuUrls.withReadingParams(web.url, forumFontSize, forumLineSpacing)))
+            }
+            return
+        }
         navigator?.pop()
     }
 

@@ -24,6 +24,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.kiritoxd.miaopu.BuildConfig
 import dev.kiritoxd.miaopu.data.HupuCookieSession
 import dev.kiritoxd.miaopu.data.HupuUrls
+import dev.kiritoxd.miaopu.data.forumReadingScript
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -38,8 +39,10 @@ fun HupuWebScreen(
     title: String,
     url: String,
     login: Boolean,
+    readingSettings: Boolean = false,
     onBack: () -> Unit,
     onLoginDetected: () -> Boolean,
+    onReadingSettings: (() -> Unit)? = null,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -67,7 +70,7 @@ fun HupuWebScreen(
         topBar = {
             SmallTopAppBar(
                 title = title,
-                subtitle = if (login) "仅在虎扑官方页面输入账号信息" else "虎扑官方互动页面",
+                subtitle = if (login) "仅在虎扑官方页面输入账号信息" else null,
                 navigationIcon = {
                     TopBarIconButton(onClick = ::navigateBack) {
                         Icon(MiaopuIcons.ChevronLeft, contentDescription = "返回")
@@ -80,6 +83,10 @@ fun HupuWebScreen(
                             onClick = ::finishLoginIfPossible,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
+                    } else if (readingSettings && onReadingSettings != null) {
+                        TopBarIconButton(onClick = onReadingSettings) {
+                            Icon(MiaopuIcons.Settings2, contentDescription = "阅读设置")
+                        }
                     }
                 },
                 bottomContent = {
@@ -128,6 +135,9 @@ fun HupuWebScreen(
                                 loading = false
                                 canGoBack = view?.canGoBack() == true
                                 if (login && hasLoginCookie(url)) finishLoginIfPossible()
+                                if (readingSettings && view != null && url != null) {
+                                    view.evaluateJavascript(forumReadingScript(url), null)
+                                }
                             }
                         }
                         webView = this

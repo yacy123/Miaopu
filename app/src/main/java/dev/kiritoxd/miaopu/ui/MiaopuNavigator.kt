@@ -54,5 +54,8 @@ internal val AppScreen.navigationContentKey: String
             append(stage.nodeId ?: stage.name)
         }
         is AppScreen.Comments -> "comments:${target.outBizType}:${target.outBizNo}"
+        is AppScreen.Forum -> "forum:$topicId"
+        AppScreen.ForumSettings -> "forum-settings"
+        is AppScreen.ForumReadingSettings -> "forum-reading-settings"
         is AppScreen.Web -> "web:$login:$url"
     }

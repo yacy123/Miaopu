@@ -171,6 +171,7 @@ private fun MainSectionContent(
     when (section) {
         MainSection.HOME -> HomeSectionContent(viewModel, subscriptions, innerPadding)
         MainSection.EVENTS -> EventsSectionContent(viewModel, subscriptions, innerPadding)
+        MainSection.COMMUNITY -> CommunityContent(viewModel, innerPadding)
         MainSection.PROFILE -> ProfileContent(viewModel = viewModel, innerPadding = innerPadding)
     }
 }

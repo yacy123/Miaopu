@@ -25,6 +25,7 @@ private class NavigationDestination(val section: MainSection, val icon: ImageVec
 private val destinations = listOf(
     NavigationDestination(MainSection.HOME, MiaopuIcons.House, "首页"),
     NavigationDestination(MainSection.EVENTS, MiaopuIcons.CalendarDays, "赛事"),
+    NavigationDestination(MainSection.COMMUNITY, MiaopuIcons.MessagesSquare, "社区"),
     NavigationDestination(MainSection.PROFILE, MiaopuIcons.CircleUserRound, "我的"),
 )
 private val navigationItems = destinations.map { NavigationItem(label = it.label, icon = it.icon) }

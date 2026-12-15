@@ -9,7 +9,24 @@ object HupuUrls {
     const val SCORE_BASE = "https://games.mobileapi.hupu.com/1/8.2.99"
     const val COMMENT_LIGHT_BASE = "https://games.mobileapi.hupu.com/9/8.0.99"
     const val DETAIL_BASE = "https://offline-download.hupu.com/online/prod/310016/detail.html"
+    const val FORUM_BASE = "https://m.hupu.com"
     private const val PASSPORT_BASE = "https://passport.hupu.com/v2/login"
+
+    /** Server-rendered community pages; the catalog lives at /zone and each topic at /zone/{id}. */
+    fun forumZoneUrl(topicId: Long? = null, cursor: Long? = null): String = buildString {
+        append(FORUM_BASE)
+        append("/zone")
+        if (topicId != null) append('/').append(topicId)
+        if (cursor != null) append("?cursor=").append(cursor)
+    }
+
+    fun forumThreadUrl(tid: Long): String = "$FORUM_BASE/bbs/$tid.html"
+
+    /** 阅读设置经 URL 参数传给 WebView 注入脚本；先去掉旧参数避免叠加。 */
+    fun withReadingParams(url: String, fontSize: Int, lineSpacing: Float): String {
+        val base = url.substringBefore("?mfs=")
+        return "$base?mfs=$fontSize&mls=$lineSpacing"
+    }
 
     val cookieOrigins = listOf(
         "https://hupu.com",
