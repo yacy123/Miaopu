@@ -89,6 +89,11 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          # 无正式签名时产物为调试签名，重命名以免误当正式版分发。
+          if [[ "${MIAOPU_RELEASE_SIGNING_READY:-}" != "true" ]]; then
+            mv app/build/outputs/apk/release/app-release.apk \
+               app/build/outputs/apk/release/app-release-debugsigned.apk
+          fi
 
       - name: Verify release APK signature
         if: env.MIAOPU_RELEASE_SIGNING_READY == 'true'
@@ -103,5 +108,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Miaopu-${{ github.sha }}
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-release-debugsigned.apk
           if-no-files-found: error

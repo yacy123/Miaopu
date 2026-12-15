@@ -70,7 +70,7 @@ fun HupuWebScreen(
         topBar = {
             SmallTopAppBar(
                 title = title,
-                subtitle = if (login) "仅在虎扑官方页面输入账号信息" else null,
+                subtitle = if (login) "仅在虎扑官方页面输入账号信息" else "",
                 navigationIcon = {
                     TopBarIconButton(onClick = ::navigateBack) {
                         Icon(MiaopuIcons.ChevronLeft, contentDescription = "返回")
@@ -136,7 +136,7 @@ fun HupuWebScreen(
                                 canGoBack = view?.canGoBack() == true
                                 if (login && hasLoginCookie(url)) finishLoginIfPossible()
                                 if (readingSettings && view != null && url != null) {
-                                    view.evaluateJavascript(forumReadingScript(url), null)
+                                    forumReadingScript(url)?.let { view.evaluateJavascript(it, null) }
                                 }
                             }
                         }
