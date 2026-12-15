@@ -246,12 +246,12 @@ class MiaopuViewModel(
         appSettingsStore.saveHiddenForumTopics(next)
     }
 
-    fun setForumFontSize(size: Int) {
+    fun updateForumFontSize(size: Int) {
         forumFontSize = size.coerceIn(13, 22)
         appSettingsStore.saveForumFontSize(forumFontSize)
     }
 
-    fun setForumLineSpacing(spacing: Float) {
+    fun updateForumLineSpacing(spacing: Float) {
         forumLineSpacing = spacing.coerceIn(1.3f, 2.4f)
         appSettingsStore.saveForumLineSpacing(forumLineSpacing)
     }

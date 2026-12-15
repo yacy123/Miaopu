@@ -68,7 +68,7 @@ fun ForumReadingSettingsScreen(viewModel: MiaopuViewModel) {
                 ReadingChoiceCard(
                     options = listOf("小", "标准", "大", "特大"),
                     selected = fontLevel(viewModel.forumFontSize),
-                    onSelect = { viewModel.setForumFontSize(FONT_SIZES[it]) },
+                    onSelect = { viewModel.updateForumFontSize(FONT_SIZES[it]) },
                 )
             }
             item(key = "spacing-heading") { SectionHeading("行距") }
@@ -76,7 +76,7 @@ fun ForumReadingSettingsScreen(viewModel: MiaopuViewModel) {
                 ReadingChoiceCard(
                     options = listOf("紧凑", "标准", "宽松"),
                     selected = spacingLevel(viewModel.forumLineSpacing),
-                    onSelect = { viewModel.setForumLineSpacing(LINE_SPACINGS[it]) },
+                    onSelect = { viewModel.updateForumLineSpacing(LINE_SPACINGS[it]) },
                 )
             }
             item(key = "hint") {
