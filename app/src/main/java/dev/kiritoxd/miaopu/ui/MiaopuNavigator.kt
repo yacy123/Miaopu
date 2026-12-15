@@ -55,7 +55,8 @@ internal val AppScreen.navigationContentKey: String
         }
         is AppScreen.Comments -> "comments:${target.outBizType}:${target.outBizNo}"
         is AppScreen.Forum -> "forum:$topicId"
+        is AppScreen.ForumThread -> "forum-thread:$tid"
         AppScreen.ForumSettings -> "forum-settings"
-        is AppScreen.ForumReadingSettings -> "forum-reading-settings"
+        AppScreen.ForumReadingSettings -> "forum-reading-settings"
         is AppScreen.Web -> "web:$login:$url"
     }

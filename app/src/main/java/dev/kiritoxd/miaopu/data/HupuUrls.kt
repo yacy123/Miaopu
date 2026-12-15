@@ -22,12 +22,6 @@ object HupuUrls {
 
     fun forumThreadUrl(tid: Long): String = "$FORUM_BASE/bbs/$tid.html"
 
-    /** 阅读设置经 URL 参数传给 WebView 注入脚本；先去掉旧参数避免叠加。 */
-    fun withReadingParams(url: String, fontSize: Int, lineSpacing: Float): String {
-        val base = url.substringBefore("?mfs=")
-        return "$base?mfs=$fontSize&mls=$lineSpacing"
-    }
-
     val cookieOrigins = listOf(
         "https://hupu.com",
         "https://passport.hupu.com",

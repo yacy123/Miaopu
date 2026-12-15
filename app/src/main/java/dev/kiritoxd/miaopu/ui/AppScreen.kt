@@ -35,17 +35,19 @@ internal sealed interface AppScreen : NavKey {
     data class Forum(val topicId: Long, val name: String) : AppScreen
 
     @Serializable
+    data class ForumThread(val tid: Long, val title: String) : AppScreen
+
+    @Serializable
     data object ForumSettings : AppScreen
 
     @Serializable
-    data class ForumReadingSettings(val returnScreen: AppScreen) : AppScreen
+    data object ForumReadingSettings : AppScreen
 
     @Serializable
     data class Web(
         val title: String,
         val url: String,
         val login: Boolean,
-        val readingSettings: Boolean = false,
     ) : AppScreen
 }
 

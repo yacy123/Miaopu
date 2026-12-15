@@ -24,7 +24,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.kiritoxd.miaopu.BuildConfig
 import dev.kiritoxd.miaopu.data.HupuCookieSession
 import dev.kiritoxd.miaopu.data.HupuUrls
-import dev.kiritoxd.miaopu.data.forumReadingScript
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -39,10 +38,8 @@ fun HupuWebScreen(
     title: String,
     url: String,
     login: Boolean,
-    readingSettings: Boolean = false,
     onBack: () -> Unit,
     onLoginDetected: () -> Boolean,
-    onReadingSettings: (() -> Unit)? = null,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -83,10 +80,6 @@ fun HupuWebScreen(
                             onClick = ::finishLoginIfPossible,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
-                    } else if (readingSettings && onReadingSettings != null) {
-                        TopBarIconButton(onClick = onReadingSettings) {
-                            Icon(MiaopuIcons.Settings2, contentDescription = "阅读设置")
-                        }
                     }
                 },
                 bottomContent = {
@@ -135,9 +128,6 @@ fun HupuWebScreen(
                                 loading = false
                                 canGoBack = view?.canGoBack() == true
                                 if (login && hasLoginCookie(url)) finishLoginIfPossible()
-                                if (readingSettings && view != null && url != null) {
-                                    forumReadingScript(url)?.let { view.evaluateJavascript(it, null) }
-                                }
                             }
                         }
                         webView = this

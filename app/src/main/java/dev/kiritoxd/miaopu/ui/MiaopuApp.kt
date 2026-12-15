@@ -99,6 +99,9 @@ fun MiaopuApp(viewModel: MiaopuViewModel) {
                 entry<AppScreen.Forum>(contentKey = { it.navigationContentKey }) { screen ->
                     ForumScreen(viewModel, screen.topicId, screen.name)
                 }
+                entry<AppScreen.ForumThread>(contentKey = { it.navigationContentKey }) { screen ->
+                    ForumThreadScreen(viewModel, screen.tid, screen.title)
+                }
                 entry<AppScreen.ForumSettings>(contentKey = { it.navigationContentKey }) { ForumSettingsScreen(viewModel) }
                 entry<AppScreen.ForumReadingSettings>(contentKey = { it.navigationContentKey }) { ForumReadingSettingsScreen(viewModel) }
                 entry<AppScreen.Web>(contentKey = { it.navigationContentKey }) { screen ->
@@ -106,10 +109,8 @@ fun MiaopuApp(viewModel: MiaopuViewModel) {
                         title = screen.title,
                         url = screen.url,
                         login = screen.login,
-                        readingSettings = screen.readingSettings,
                         onBack = viewModel::goBack,
                         onLoginDetected = viewModel::finishLogin,
-                        onReadingSettings = viewModel::openForumReadingSettings,
                     )
                 }
             }

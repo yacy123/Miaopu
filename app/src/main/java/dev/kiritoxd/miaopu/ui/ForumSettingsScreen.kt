@@ -1,6 +1,7 @@
 package dev.kiritoxd.miaopu.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -72,16 +69,17 @@ fun ForumSettingsScreen(viewModel: MiaopuViewModel) {
             is LoadState.Ready -> {
                 val hidden = viewModel.hiddenForumTopics
                 val toggle: (ForumTopic) -> Unit = viewModel::toggleForumTopic
-                if (columns == 0) {
-                    LazyColumn(
-                        Modifier.fillMaxSize().padding(padding),
-                        contentPadding = PaddingValues(bottom = 20.dp),
-                    ) {
-                        item(key = "controls") { SettingsControls(viewModel, columns) { columns = it } }
-                        state.value.forEach { category ->
-                            item(key = "settings-cate-${category.name}", contentType = "heading") {
-                                CategoryHeading(category, hidden, viewModel::toggleForumCategory)
-                            }
+                // 列表与网格共用同一个 LazyColumn；网格用行分块实现，避免双分支布局导致的状态错乱。
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                ) {
+                    item(key = "controls") { SettingsControls(viewModel, columns) { columns = it } }
+                    state.value.forEach { category ->
+                        item(key = "settings-cate-${category.name}", contentType = "heading") {
+                            CategoryHeading(category, hidden, viewModel::toggleForumCategory)
+                        }
+                        if (columns == 0) {
                             item(key = "settings-topics-${category.name}", contentType = "card") {
                                 Card(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -97,25 +95,22 @@ fun ForumSettingsScreen(viewModel: MiaopuViewModel) {
                                     }
                                 }
                             }
-                        }
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(columns),
-                        modifier = Modifier.fillMaxSize().padding(padding),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        item(key = "controls", span = { GridItemSpan(maxLineSpan) }) {
-                            SettingsControls(viewModel, columns) { columns = it }
-                        }
-                        state.value.forEach { category ->
-                            item(key = "settings-cate-${category.name}", span = { GridItemSpan(maxLineSpan) }) {
-                                CategoryHeading(category, hidden, viewModel::toggleForumCategory)
-                            }
-                            items(category.topics, key = { "settings-grid-${it.id}" }) { topic ->
-                                ForumSettingsCell(topic, topic.id !in hidden) { toggle(topic) }
+                        } else {
+                            val rows = category.topics.chunked(columns)
+                            items(rows.size, key = { "settings-grid-${category.name}-$it" }, contentType = { "grid-row" }) { rowIndex ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    rows[rowIndex].forEach { topic ->
+                                        Box(Modifier.weight(1f)) {
+                                            ForumSettingsCell(topic, topic.id !in hidden) { toggle(topic) }
+                                        }
+                                    }
+                                    repeat(columns - rows[rowIndex].size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }
@@ -230,14 +225,16 @@ private fun ForumSettingsRow(topic: ForumTopic, visible: Boolean, onToggle: () -
 
 @Composable
 private fun ForumSettingsCell(topic: ForumTopic, visible: Boolean, onToggle: () -> Unit) {
+    // 网格卡片整卡可点；不用 Card.onClick 叠加内部可点控件，避免手势冲突。
     Card(
-        modifier = Modifier.fillMaxWidth().semantics {
-            contentDescription = "${if (visible) "隐藏" else "显示"}${topic.name}"
-        },
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
+            .semantics {
+                contentDescription = "${if (visible) "隐藏" else "显示"}${topic.name}"
+            },
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-        onClick = onToggle,
-        showIndication = true,
     ) {
         Column(
             Modifier.fillMaxWidth(),

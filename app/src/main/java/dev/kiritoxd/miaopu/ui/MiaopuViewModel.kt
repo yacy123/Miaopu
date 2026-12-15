@@ -257,19 +257,12 @@ class MiaopuViewModel(
     }
 
     fun openForumThread(thread: ForumThread) {
-        navigator?.push(
-            AppScreen.Web(
-                title = thread.title.ifBlank { "帖子详情" },
-                url = HupuUrls.forumThreadUrl(thread.tid),
-                login = false,
-                readingSettings = true,
-            ),
-        )
+        forum.openThread(thread.tid)
+        navigator?.push(AppScreen.ForumThread(thread.tid, thread.title))
     }
 
     fun openForumReadingSettings() {
-        val current = screen
-        navigator?.push(AppScreen.ForumReadingSettings(current))
+        navigator?.push(AppScreen.ForumReadingSettings)
     }
 
     fun toggleSubscription(esport: Esport) {
@@ -327,6 +320,7 @@ class MiaopuViewModel(
             is AppScreen.Stage -> loadStageRating(current.match.toModel(), current.stage.toModel())
             is AppScreen.Comments -> loadComments(current.target.toModel())
             is AppScreen.Forum -> forum.retry(current.topicId)
+            is AppScreen.ForumThread -> forum.retryThread(current.tid)
             is AppScreen.Web -> Unit
         }
     }
@@ -585,14 +579,7 @@ class MiaopuViewModel(
         }
         if (current is AppScreen.Stage) stageRatingJob?.cancel()
         if (current is AppScreen.Forum) forum.closeThreads()
-        if (current is AppScreen.ForumReadingSettings) {
-            // 回到帖子页时按新设置重载正文。
-            navigator?.pop()
-            (screen as? AppScreen.Web)?.let { web ->
-                navigator?.replace(web.copy(url = HupuUrls.withReadingParams(web.url, forumFontSize, forumLineSpacing)))
-            }
-            return
-        }
+        if (current is AppScreen.ForumThread) forum.closeThread()
         navigator?.pop()
     }
 

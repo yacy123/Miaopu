@@ -35,6 +35,36 @@ data class ForumThreadPage(
     val nextCursor: Long?,
 )
 
+data class ForumReply(
+    val pid: String,
+    val author: String,
+    val avatarUrl: String?,
+    val contentHtml: String,
+    val lights: Int,
+    val replyCount: Int,
+    val floor: Int,
+    val time: String,
+    val isAuthor: Boolean,
+    val quoteAuthor: String?,
+    val quoteHtml: String?,
+)
+
+data class ForumThreadDetail(
+    val tid: Long,
+    val title: String,
+    val author: String,
+    val authorAvatarUrl: String?,
+    val publishTime: String,
+    val topicName: String,
+    val contentHtml: String,
+    val replyCount: Int,
+    val lightCount: Int,
+    val hotReplies: List<ForumReply>,
+    val replies: List<ForumReply>,
+    val totalReplyPages: Int,
+    val loadedReplyPages: Int,
+)
+
 /**
  * Reads the community catalog and thread lists from Hupu's mobile web pages.
  * The pages are server-rendered Next.js documents whose `__NEXT_DATA__` block
@@ -46,6 +76,35 @@ class HupuForumAdapter {
 
     suspend fun threads(topicId: Long, cursor: Long? = null): AdapterResult<ForumThreadPage> =
         getAndParse(HupuUrls.forumZoneUrl(topicId, cursor), "hupu.forum.threads.$topicId", ::parseForumThreadPage)
+
+    suspend fun threadDetail(tid: Long, page: Int = 1): AdapterResult<ForumThreadDetail> {
+        val endpoint = "${HupuUrls.FORUM_BASE}/api/v1/bbs-thread/$tid" + if (page > 1) "?page=$page" else ""
+        val request = Request.Builder().url(endpoint)
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        val response = try {
+            HupuHttpTransport.execute(request, HupuHttpTransport.redirectableClient)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: IOException) {
+            return AdapterResult.failure("hupu.forum.thread.$tid", AdapterStatus.TRANSIENT_FAILURE, error.message ?: "网络连接失败", true)
+        }
+        val source = "hupu.forum.thread.$tid"
+        val status = response.status
+        return when {
+            status !in 200..299 ->
+                AdapterResult.failure(source, AdapterStatus.TRANSIENT_FAILURE, "虎扑服务暂时不可用", true, status)
+            else -> withContext(Dispatchers.Default) {
+                runCatching { parseForumThreadDetail(response.body, tid, page) }.fold(
+                    onSuccess = { AdapterResult.success(source, it) },
+                    onFailure = {
+                        AdapterResult.failure(source, AdapterStatus.INVALID_RESPONSE, it.message ?: "帖子数据格式已变化", false, status)
+                    },
+                )
+            }
+        }
+    }
 
     private suspend fun <T> getAndParse(
         endpoint: String,
@@ -174,4 +233,74 @@ internal fun mergeForumThreads(existing: List<ForumThread>, incoming: List<Forum
         if (seen.add(thread.tid)) result.add(thread)
     }
     return result
+}
+
+internal fun mergeForumReplies(existing: List<ForumReply>, incoming: List<ForumReply>): List<ForumReply> {
+    if (incoming.isEmpty()) return existing
+    val seen = HashSet<String>((existing.size + incoming.size) * 2)
+    val result = ArrayList<ForumReply>(existing.size + incoming.size)
+    for (reply in existing) {
+        if (seen.add(reply.pid)) result.add(reply)
+    }
+    for (reply in incoming) {
+        if (seen.add(reply.pid)) result.add(reply)
+    }
+    return result
+}
+
+/** 帖子详情 JSON API：/api/v1/bbs-thread/{tid}?page=N，无需登录与签名。 */
+internal fun parseForumThreadDetail(json: String, tid: Long, page: Int): ForumThreadDetail {
+    val root = JSONObject(json)
+    check(root.optString("status") == "200") { root.optString("msg", "帖子加载失败") }
+    val data = root.getJSONObject("data")
+    val desc = data.getJSONObject("t_desc")
+    val author = data.optJSONObject("t_author")
+    val detail = data.optJSONObject("t_detail")
+    val replies = ArrayList<ForumReply>()
+    data.optJSONArray("r_list")?.let { array ->
+        for (index in 0 until array.length()) {
+            parseForumReply(array.getJSONObject(index))?.let(replies::add)
+        }
+    }
+    val hotReplies = ArrayList<ForumReply>()
+    data.optJSONArray("lr_list")?.let { array ->
+        for (index in 0 until array.length()) {
+            parseForumReply(array.getJSONObject(index))?.let(hotReplies::add)
+        }
+    }
+    return ForumThreadDetail(
+        tid = tid,
+        title = desc.optString("title"),
+        author = author?.optString("username").orEmpty(),
+        authorAvatarUrl = HupuUrls.imageUrl(author?.optString("header")?.takeIf(String::isNotBlank)),
+        publishTime = author?.optString("date").orEmpty(),
+        topicName = detail?.optJSONObject("f_info")?.optString("name").orEmpty(),
+        contentHtml = desc.optString("desc"),
+        replyCount = detail?.optInt("replies") ?: replies.size,
+        lightCount = detail?.optInt("lights") ?: 0,
+        hotReplies = hotReplies,
+        replies = replies,
+        totalReplyPages = data.optInt("r_total_page", 1).coerceAtLeast(1),
+        loadedReplyPages = page,
+    )
+}
+
+private fun parseForumReply(reply: org.json.JSONObject): ForumReply? {
+    val pid = reply.optString("pid").takeIf(String::isNotBlank) ?: return null
+    if (reply.optBoolean("isDelete") || reply.optBoolean("isSelfDelete")) return null
+    val user = reply.optJSONObject("user")
+    val quote = reply.optJSONObject("quote_info")
+    return ForumReply(
+        pid = pid,
+        author = user?.optString("username").orEmpty(),
+        avatarUrl = HupuUrls.imageUrl(user?.optString("header")?.takeIf(String::isNotBlank)),
+        contentHtml = reply.optString("content"),
+        lights = reply.optString("light").toIntOrNull() ?: 0,
+        replyCount = reply.optString("replies").toIntOrNull() ?: 0,
+        floor = reply.optString("floor").toIntOrNull() ?: 0,
+        time = user?.optString("date").orEmpty(),
+        isAuthor = reply.optInt("is_lz") == 1,
+        quoteAuthor = quote?.optString("username")?.takeIf(String::isNotBlank),
+        quoteHtml = quote?.optString("content")?.takeIf(String::isNotBlank),
+    )
 }
